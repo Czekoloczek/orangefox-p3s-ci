@@ -17,7 +17,7 @@ The image is checked automatically for its size, kernel and decryption component
 1. Keep a copy of the recovery you use now, on the computer. You can flash it back from Download mode.
 2. Back up your data while Android is running. Do not count on reading `/data` from recovery.
 
-The first build (2026-12-26) boots on an SM-G998B with an Android 17 ROM based on LineageOS. ADB works. With the `vbmeta` described below, build 20261227-2 decrypts `/data` with the PIN, and Android starts normally afterwards. That build cannot release `/vendor`, so it cannot install a ROM; use a later one.
+The first build (2026-12-26) boots on an SM-G998B with an Android 17 ROM based on LineageOS. ADB works. With the `vbmeta` described below, build 20261227-3 decrypts `/data` with the PIN, releases `/vendor` for the installer, and Android starts normally afterwards. The release of `/vendor` was tested with a zip that writes nothing; a full ROM has not been installed with this build yet. Earlier builds cannot install a ROM.
 
 ## Decryption
 
