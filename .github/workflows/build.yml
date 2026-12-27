@@ -9,7 +9,7 @@ on:
         default: true
   push:
     branches: [main]
-    paths: [sources.env, "scripts/**", ".github/workflows/build.yml"]
+    paths: [sources.env, "files/**", "scripts/**", ".github/workflows/build.yml"]
 
 permissions:
   contents: read

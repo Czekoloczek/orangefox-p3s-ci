@@ -22,6 +22,18 @@ checkout() {  # url revision directory
 apply() {  # directory patch [git apply options]
   git -C "$1" apply "${@:3}" "$2"; echo "applied $(basename "$2") to ${1#"$src"/}"
 }
+insert_before() {  # file, a whole line that occurs once, text
+  python3 - "$@" <<'PY'
+import sys
+path, line, text = sys.argv[1:]
+lines = open(path, encoding="utf-8").read().split("\n")
+if lines.count(line) != 1:
+    sys.exit(f"{path}: expected one line {line!r}, found {lines.count(line)}")
+lines.insert(lines.index(line), text)
+open(path, "w", encoding="utf-8").write("\n".join(lines))
+print("changed", path.rsplit("/", 1)[-1])
+PY
+}
 
 fetch() {
   checkout "$SYNC_URL" "$SYNC_REV" "$in/sync"
@@ -70,6 +82,14 @@ patch_tree() {
   rc=$dev/recovery/root/system/etc/init/p3s-recovery-crypto.rc
   sed -i "s#^\(service p3s-keymaster /vendor/bin/hw/android.hardware.keymaster@4.0-service\)\$#\1.samsung#" "$rc"
   grep -qx 'service p3s-keymaster /vendor/bin/hw/android.hardware.keymaster@4.0-service.samsung' "$rc"
+  # Replace the VINTF manifest that 12.1 cannot read, and let go of /vendor before a ROM is installed
+  install -m 644 "$here/files/p3s-crypto.hpp" "$src/bootable/recovery/p3s-crypto.hpp"
+  insert_before "$src/bootable/recovery/partitionmanager.cpp" '	if (!SetProperty("ctl.start", "keystore2")) {' '	if (!p3s::OverrideVintf())
+		return false;'
+  insert_before "$src/bootable/recovery/partitionmanager.cpp" '#include "partitions.hpp"' '#include "p3s-crypto.hpp"'
+  insert_before "$src/bootable/recovery/twrpinstall/twinstall.cpp" '   if (unmount_vendor) {' '   if (!p3s::ReleaseVendor())
+	return -1;'
+  insert_before "$src/bootable/recovery/twrpinstall/twinstall.cpp" '#include "partitions.hpp"' '#include "p3s-crypto.hpp"'
 
   # Colours on Exynos (the device tree sets the flag, the code is in these patches)
   for rc in "$dev"/patches/*.patch; do apply "$src/bootable/recovery" "$rc" --whitespace=nowarn; done

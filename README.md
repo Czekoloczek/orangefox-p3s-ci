@@ -7,7 +7,7 @@ This repository holds only the build recipe. Every source is downloaded from its
 ## What is in the build
 
 - Current OrangeFox `fox_12.1`, including the vold change that reads the password format introduced with Android 17 QPR2.
-- The Samsung TEE services needed to decrypt `/data`, taken from the installed ROM. The recipe starts `android.hardware.keymaster@4.0-service.samsung`, the name used by ROMs built from LineageOS sources. **Decryption does not work yet on Android 17 ROMs, see [Decryption](#decryption).** For ROMs based on stock One UI, which names this service differently, use the build by malick186 linked below.
+- The Samsung TEE services needed to decrypt `/data`, taken from the installed ROM. The recipe starts `android.hardware.keymaster@4.0-service.samsung`, the name used by ROMs built from LineageOS sources. On most custom ROMs decryption also needs a small change to `vbmeta`, see [Decryption](#decryption). For ROMs based on stock One UI, which names this service differently, use the build by malick186 linked below.
 - Correct colours on Exynos, double tap to wake, the navigation bar and the dark theme by default, and ADB from the start.
 
 ## Status
@@ -17,22 +17,40 @@ The image is checked automatically for its size, kernel and decryption component
 1. Keep a copy of the recovery you use now, on the computer. You can flash it back from Download mode.
 2. Back up your data while Android is running. Do not count on reading `/data` from recovery.
 
-The first build (2026-12-26) boots on an SM-G998B with an Android 17 ROM based on LineageOS. ADB works. `/data` stays encrypted.
+The first build (2026-12-26) boots on an SM-G998B with an Android 17 ROM based on LineageOS. ADB works. With the `vbmeta` described below and the VINTF manifest replaced by hand, it decrypted `/data` with the PIN on 2026-12-27, and Android started normally afterwards. Later builds replace the manifest themselves.
 
 ## Decryption
 
-On the phone above the TEE accepts the storage key and then rejects it because of its version (`-33`, shown in `dmesg` as `km_check_key_os_version_patchlevels`). The cause is in the bootloader (checked on G998BXXSJHZC2):
+Two things stop a recovery with this platform from decrypting `/data` of an Android 17 ROM.
 
-- When verification is disabled in `vbmeta` (flags 2 or 3, common in custom ROMs), the bootloader ignores the versions stored there. It reads the OS version from offset 16 of the boot image header instead.
-- That is correct for header version 3, which the ROM's `boot.img` uses. The recovery image uses version 2, where offset 16 holds the ramdisk size. The TEE is told a size such as "1.8.47" instead of 17.0.0 and refuses keys made by the newer system.
+**The VINTF manifest.** The 12.1 platform cannot parse the version 9.0 manifest of these ROMs, and `keystore2` crashes. The build covers it with a small one of its own ([`files/p3s-crypto.hpp`](files/p3s-crypto.hpp)). Nothing is written to `/vendor`.
 
-A version 3 header would give the right number, but the bootloader would then take the device tree and the vendor ramdisk from the ROM's `vendor_boot`. Recovery would stop working whenever that partition is damaged or does not match its kernel, so this build does not do it.
+**The OS version in the TEE.** Without the change below, the TEE rejects the storage key with `-33` (`km_check_key_os_version_patchlevels` in `dmesg`). The cause is in the bootloader (checked on G998BXXSJHZC2):
 
-**Do not try to fix this by changing the `vbmeta` flags on a phone that holds data.** With flags 3 the keys are bound to a placeholder patch level (2048-00). Once the bootloader reports the real date, the TEE should see it as older and refuse every key, in Android too. This follows from the code of both; nobody has tried it on a phone.
+- When verification is disabled in `vbmeta` (flags 2 or 3, common in custom ROMs), the bootloader ignores the versions stored there. It reads the OS version from offset 16 of the boot image header, and reports a placeholder patch level (2048-00).
+- That is correct for header version 3, which the ROM's `boot.img` uses. The recovery image uses version 2, where offset 16 holds the ramdisk size. The TEE is told a version such as "1.8.47" and refuses keys made by the newer system.
 
-There is a second, separate problem: the 12.1 platform cannot parse the version 9.0 VINTF manifest of Android 17 ROMs, so `keystore2` does not start.
+The fix is a `vbmeta` with flags 1 that holds the OS version and **no patch levels**. The TEE then sees the same version and the same placeholder in Android and in recovery:
 
-Installing ROMs does not need `/data`. Use `adb sideload`, or push the file to `/tmp`.
+```bash
+avbtool make_vbmeta_image --output vbmeta-17.img --padding_size 65536 --flags 1 \
+  --algorithm SHA256_RSA4096 --key testkey_rsa4096.pem --rollback_index <from the ROM's vbmeta> \
+  --prop com.android.build.system.os_version:17
+```
+
+Before you flash it, check all of this. A mistake can make Android refuse its own keys, and then only the old `vbmeta` helps:
+
+- The ROM's `vbmeta` has flags 2 or 3 now, and is signed with the same key (`avbtool info_image`). `testkey_rsa4096.pem` is the AOSP test key from `external/avb/test/data`.
+- The version is the one in the ROM's `boot.img`.
+- **Never just change the flags of the ROM's own `vbmeta`.** It holds real patch levels, which are older than 2048-00, so the TEE should refuse every key, in Android too. This follows from the code of both; nobody has tried it on a phone.
+- You have a copy of the current `vbmeta` on the computer and know how to flash it from Download mode.
+- After flashing, start recovery first, not Android. `dmesg | grep bootloader_info` has to show `os_version : 170000` and `os_patchlevel : 204800`. If not, put the old `vbmeta` back before you start Android.
+
+Installing a ROM usually overwrites `vbmeta`. Android works with either one; to decrypt in recovery, flash yours again, made for the version of the new ROM.
+
+A version 3 header for the recovery image would also give the right number, but the bootloader would then take the device tree and the vendor ramdisk from the ROM's `vendor_boot`. Recovery would stop working whenever that partition is damaged or does not match its kernel.
+
+**Installing ROMs.** The decryption services run from `/vendor` and keep it busy. Recovery stops them before it installs a zip. If it still reports that `/vendor` is in use, restart recovery and install before you enter the PIN, with `adb sideload` or from `/tmp`.
 
 ## Installing
 
