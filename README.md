@@ -7,7 +7,7 @@ This repository holds only the build recipe. Every source is downloaded from its
 ## What is in the build
 
 - Current OrangeFox `fox_12.1`, including the vold change that reads the password format introduced with Android 17 QPR2.
-- Decryption of `/data` with the Samsung TEE services of the installed ROM. The recipe starts `android.hardware.keymaster@4.0-service.samsung`, the name used by ROMs built from LineageOS sources. **Stock One UI firmware names this service differently, so decryption will not work there.** For stock based ROMs use the build by malick186 linked below.
+- The Samsung TEE services needed to decrypt `/data`, taken from the installed ROM. The recipe starts `android.hardware.keymaster@4.0-service.samsung`, the name used by ROMs built from LineageOS sources. **Decryption does not work yet on Android 17 ROMs, see [Decryption](#decryption).** For ROMs based on stock One UI, which names this service differently, use the build by malick186 linked below.
 - Correct colours on Exynos, double tap to wake, the navigation bar and the dark theme by default, and ADB from the start.
 
 ## Status
@@ -15,7 +15,24 @@ This repository holds only the build recipe. Every source is downloaded from its
 The image is checked automatically for its size, kernel and decryption components. That does not prove that it boots or decrypts your phone. Before you flash it:
 
 1. Keep a copy of the recovery you use now, on the computer. You can flash it back from Download mode.
-2. Back up your data. Recovery can only decrypt `/data` if it accepts the lock screen password that Android accepts.
+2. Back up your data while Android is running. Do not count on reading `/data` from recovery.
+
+The first build (2026-12-26) boots on an SM-G998B with an Android 17 ROM based on LineageOS. ADB works. `/data` stays encrypted.
+
+## Decryption
+
+On the phone above the TEE accepts the storage key and then rejects it because of its version (`-33`, shown in `dmesg` as `km_check_key_os_version_patchlevels`). The cause is in the bootloader (checked on G998BXXSJHZC2):
+
+- When verification is disabled in `vbmeta` (flags 2 or 3, common in custom ROMs), the bootloader ignores the versions stored there. It reads the OS version from offset 16 of the boot image header instead.
+- That is correct for header version 3, which the ROM's `boot.img` uses. The recovery image uses version 2, where offset 16 holds the ramdisk size. The TEE is told a size such as "1.8.47" instead of 17.0.0 and refuses keys made by the newer system.
+
+A version 3 header would give the right number, but the bootloader would then take the device tree and the vendor ramdisk from the ROM's `vendor_boot`. Recovery would stop working whenever that partition is damaged or does not match its kernel, so this build does not do it.
+
+**Do not try to fix this by changing the `vbmeta` flags on a phone that holds data.** With flags 3 the keys are bound to a placeholder patch level (2048-00). Once the bootloader reports the real date, the TEE should see it as older and refuse every key, in Android too. This follows from the code of both; nobody has tried it on a phone.
+
+There is a second, separate problem: the 12.1 platform cannot parse the version 9.0 VINTF manifest of Android 17 ROMs, so `keystore2` does not start.
+
+Installing ROMs does not need `/data`. Use `adb sideload`, or push the file to `/tmp`.
 
 ## Installing
 
