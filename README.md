@@ -17,7 +17,7 @@ The image is checked automatically for its size, kernel and decryption component
 1. Keep a copy of the recovery you use now, on the computer. You can flash it back from Download mode.
 2. Back up your data while Android is running. Do not count on reading `/data` from recovery.
 
-The first build (2026-12-26) boots on an SM-G998B with an Android 17 ROM based on LineageOS. ADB works. With the `vbmeta` described below and the VINTF manifest replaced by hand, it decrypted `/data` with the PIN on 2026-12-27, and Android started normally afterwards. Later builds replace the manifest themselves.
+The first build (2026-12-26) boots on an SM-G998B with an Android 17 ROM based on LineageOS. ADB works. With the `vbmeta` described below, build 20261227-2 decrypts `/data` with the PIN, and Android starts normally afterwards. That build cannot release `/vendor`, so it cannot install a ROM; use a later one.
 
 ## Decryption
 
@@ -50,7 +50,9 @@ Installing a ROM usually overwrites `vbmeta`. Android works with either one; to 
 
 A version 3 header for the recovery image would also give the right number, but the bootloader would then take the device tree and the vendor ramdisk from the ROM's `vendor_boot`. Recovery would stop working whenever that partition is damaged or does not match its kernel.
 
-**Installing ROMs.** The decryption services run from `/vendor` and keep it busy. Recovery stops them before it installs a zip. If it still reports that `/vendor` is in use, restart recovery and install before you enter the PIN, with `adb sideload` or from `/tmp`.
+**Installing ROMs.** The decryption services run from `/vendor` and keep it busy, so recovery stops them before it installs a zip. That was not enough: Samsung's `exynos-ssp.c` takes a reference to the executable of every program that uses `/dev/ssp` and never drops it (`get_task_exe_file()` without `fput()`), which blocks the partition until the next boot. The two programs that do this, the Keymaster service and `hermesd`, therefore run from copies in RAM.
+
+After a zip has been installed, `/data` can be unlocked again only after recovery has been restarted, because the TEE does not accept the services a second time. If it was already unlocked, it stays readable.
 
 ## Installing
 

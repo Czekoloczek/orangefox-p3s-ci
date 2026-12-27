@@ -82,8 +82,10 @@ patch_tree() {
   rc=$dev/recovery/root/system/etc/init/p3s-recovery-crypto.rc
   sed -i "s#^\(service p3s-keymaster /vendor/bin/hw/android.hardware.keymaster@4.0-service\)\$#\1.samsung#" "$rc"
   grep -qx 'service p3s-keymaster /vendor/bin/hw/android.hardware.keymaster@4.0-service.samsung' "$rc"
-  # Replace the VINTF manifest that 12.1 cannot read, and let go of /vendor before a ROM is installed
+  # Replace the VINTF manifest that 12.1 cannot read, and let go of /vendor before a ROM is installed (p3s-crypto.hpp)
   install -m 644 "$here/files/p3s-crypto.hpp" "$src/bootable/recovery/p3s-crypto.hpp"
+  insert_before "$src/bootable/recovery/partitionmanager.cpp" \
+    '	if (!WaitForProperty("hwservicemanager.ready", "true", 2s) || !SetProperty("ctl.start", "p3s-keymaster")) {' '	p3s::RunFromRam();'
   insert_before "$src/bootable/recovery/partitionmanager.cpp" '	if (!SetProperty("ctl.start", "keystore2")) {' '	if (!p3s::OverrideVintf())
 		return false;'
   insert_before "$src/bootable/recovery/partitionmanager.cpp" '#include "partitions.hpp"' '#include "p3s-crypto.hpp"'
@@ -98,6 +100,11 @@ patch_tree() {
   apply "$src/bootable/recovery" "$x/0002-recovery-gui-Turn-on-with-KEY_WAKEUP.patch"
   install -D -m 755 -t "$dev/recovery/root/system/bin" "$in"/extras/recovery/root/system/bin/postscreen{,un}blank.sh
   install -m 644 "$in/extras/recovery/root/init.recovery.exynos2100.rc" "$dev/recovery/root/init.recovery.exynos2100.rc"
+
+  # A "twrp" command sent while recovery is busy made it ignore every later one
+  local gui="$src/bootable/recovery/gui/gui.cpp"
+  sed -i '/Command cannot be performed, operation in progress/{n;s/^\(\t*\)fclose(orsout);$/&\n\1orsout = NULL;/}' "$gui"
+  [ "$(grep -c '^			orsout = NULL;$' "$gui")" = 1 ]
 
   # This is not a build by the device tree's author
   sed -i -e "s/^TW_DEVICE_VERSION := .*/TW_DEVICE_VERSION := p3s-${BUILD_ID:-local}/" \
