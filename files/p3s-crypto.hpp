@@ -17,7 +17,8 @@
 
 namespace p3s {
 
-constexpr const char* kVintfDir = "/tmp/p3s-vintf";
+constexpr const char* kManifest = "/system/etc/p3s-vendor-manifest.xml";  // In the ramdisk
+constexpr const char* kNoFragments = "/tmp/p3s-no-fragments";
 constexpr const char* kVendorVintf = "/vendor/etc/vintf";
 constexpr const char* kRamDir = "/tmp/p3s-bin";
 
@@ -28,25 +29,8 @@ constexpr const char* kSspUsers[] = {
 	"/vendor/bin/hermesd",
 };
 
-// The HALs that recovery starts itself, in a manifest version that this platform can read.
-constexpr const char* kManifest = R"(<manifest version="4.0" type="device" target-level="6">
-    <hal format="hidl">
-        <name>android.hardware.gatekeeper</name>
-        <transport>hwbinder</transport>
-        <fqname>@1.0::IGatekeeper/default</fqname>
-    </hal>
-    <hal format="hidl">
-        <name>android.hardware.keymaster</name>
-        <transport>hwbinder</transport>
-        <fqname>@4.0::IKeymasterDevice/default</fqname>
-    </hal>
-    <hal format="hidl">
-        <name>android.hardware.weaver</name>
-        <transport>hwbinder</transport>
-        <fqname>@1.0::IWeaver/default</fqname>
-    </hal>
-</manifest>
-)";
+// Set once the services have been stopped. The TEE does not accept them again until the next boot.
+inline bool services_stopped = false;
 
 inline bool SameFile(const std::string& first, const std::string& second) {
 	struct stat a {}, b {};
@@ -75,26 +59,23 @@ inline void RunFromRam() {
 	}
 }
 
-// Android 17 ROMs ship a version 9.0 manifest. The 12.1 libvintf rejects it and keystore2 crashes.
-// Cover it, and its fragments, with bind mounts. Nothing is written to the partition.
+// Put the manifest of this recovery over the one in /vendor, because libvintf rejects a manifest that is newer than
+// itself, and hide the fragments. These are bind mounts, nothing is written to the partition.
 inline bool OverrideVintf() {
-	const std::string dir = kVintfDir, vendor = kVendorVintf;
-	if (SameFile(dir + "/manifest.xml", vendor + "/manifest.xml"))
+	const std::string manifest = std::string(kVendorVintf) + "/manifest.xml", fragments = std::string(kVendorVintf) + "/manifest";
+	if (SameFile(kManifest, manifest))
 		return true;
-	mkdir(dir.c_str(), 0755);
-	mkdir((dir + "/fragments").c_str(), 0755);
-	if (!android::base::WriteStringToFile(kManifest, dir + "/manifest.xml") || chmod((dir + "/manifest.xml").c_str(), 0644) != 0 ||
-	    mount((dir + "/manifest.xml").c_str(), (vendor + "/manifest.xml").c_str(), nullptr, MS_BIND, nullptr) != 0) {
+	mkdir(kNoFragments, 0755);
+	if (mount(kManifest, manifest.c_str(), nullptr, MS_BIND, nullptr) != 0) {
 		LOGERR("Unable to replace the vendor VINTF manifest: %s\n", strerror(errno));
 		return false;
 	}
-	if (access((vendor + "/manifest").c_str(), F_OK) == 0 &&
-	    mount((dir + "/fragments").c_str(), (vendor + "/manifest").c_str(), nullptr, MS_BIND, nullptr) != 0) {
+	if (access(fragments.c_str(), F_OK) == 0 && mount(kNoFragments, fragments.c_str(), nullptr, MS_BIND, nullptr) != 0) {
 		LOGERR("Unable to hide the vendor VINTF fragments: %s\n", strerror(errno));
-		umount2((vendor + "/manifest.xml").c_str(), MNT_DETACH);
+		umount2(manifest.c_str(), MNT_DETACH);
 		return false;
 	}
-	LOGINFO("Vendor VINTF manifest replaced for keystore2\n");
+	LOGINFO("Vendor VINTF manifest replaced\n");
 	return true;
 }
 
@@ -108,6 +89,7 @@ inline bool ReleaseVendor() {
 		const std::string now = android::base::GetProperty(state, "");
 		if (now.empty() || now == "stopped")
 			continue;
+		services_stopped = true;
 		android::base::SetProperty("ctl.stop", service);
 		if (!android::base::WaitForProperty(state, "stopped", 5s))
 			LOGINFO("Service %s did not stop\n", service);

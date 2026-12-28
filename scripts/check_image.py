@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Checks the recovery image for what this repository adds, and prints how full the partition is."""
+"""Checks the recovery image for what the phone needs, and prints how full the partition is."""
 import gzip
+import hashlib
 import struct
 import sys
 
 PARTITION = 64 * 1024 * 1024
+MODULES = "lib/modules/"
 
 
 def entries(cpio):
@@ -19,22 +21,38 @@ def entries(cpio):
         off = (start + size + 3) & ~3
 
 
-image = open(sys.argv[1], "rb").read()
-kernel, ramdisk, page = (struct.unpack_from("<I", image, o)[0] for o in (8, 16, 36))
+path, kernel_sha256 = sys.argv[1:]
+image = open(path, "rb").read()
+kernel, ramdisk, page, version = (struct.unpack_from("<I", image, o)[0] for o in (8, 16, 36, 40))
+dtbo, dtb = struct.unpack_from("<I", image, 1632)[0], struct.unpack_from("<I", image, 1648)[0]
 start = page + (kernel + page - 1) // page * page
 files = dict(entries(gzip.decompress(image[start:start + ramdisk])))
 
-crypto = files.get("system/etc/init/p3s-recovery-crypto.rc", b"")
-errors = [text for text, ok in {
-    "the crypto service path for LineageOS based ROMs": b"keymaster@4.0-service.samsung\n" in crypto,
+keystore = files.get("system/etc/init/keystore2.rc", b"")
+usb = files.get("init.recovery.exynos2100.rc", b"").split(b"sys.usb.configfs 1")[0]
+load = [line.rsplit("/", 1)[-1] for line in files.get(MODULES + "modules.load.recovery", b"").decode().split()]
+needed = ["recovery", "init", "linker64", "adbd", "servicemanager", "hwservicemanager", "keystore2", "vold_prepare_subdirs"]
+checks = {
+    "a version 2 header": version == 2,
+    "the tested kernel": hashlib.sha256(image[page:page + kernel]).hexdigest() == kernel_sha256,
+    "dtb and dtbo": dtb > 0 and dtbo > 0,
+    "the SEANDROIDENFORCE marker": image.endswith(b"SEANDROIDENFORCE"),
+    "room in the partition": len(image) <= PARTITION,
+    "kernel modules": len(load) > 200 and all(MODULES + name in files for name in load),
+    "the services of the ROM": b"keymaster@4.0-service.samsung\n" in files.get("system/etc/init/p3s-crypto.rc", b""),
+    "the vendor manifest": b"IKeymasterDevice" in files.get("system/etc/p3s-vendor-manifest.xml", b""),
+    "keystore2 that waits for the keymaster": b"disabled" in keystore and b"start keystore2" not in keystore,
+    "our code in recovery": b"p3s-tzdaemon" in files.get("system/bin/recovery", b"") or b"UPX!" in files.get("system/bin/recovery", b""),
     "postscreenblank.sh (double tap to wake)": b"aot_enable" in files.get("system/bin/postscreenblank.sh", b""),
-    "USB ConfigFS at init": b"on init" in files.get("init.recovery.exynos2100.rc", b"").split(b"sys.usb.configfs 1")[0]
-    and b"on late-init" not in files.get("init.recovery.exynos2100.rc", b"").split(b"sys.usb.configfs 1")[0],
-}.items() if not ok]
+    "USB ConfigFS at init": b"on init" in usb and b"on late-init" not in usb,
+    **{f"system/bin/{name}": files.get(f"system/bin/{name}") for name in needed},
+}
+errors = [text for text, ok in checks.items() if not ok]
 
-print(f"image {len(image):,} B, {PARTITION - len(image):,} B free in the partition; ramdisk {ramdisk:,} B, {len(files)} files")
+print(f"image {len(image):,} B, {PARTITION - len(image):,} B free in the partition")
+print(f"kernel {kernel:,} B, dtbo {dtbo:,} B, ramdisk {ramdisk:,} B with {len(files)} files, {len(load)} kernel modules")
 print("largest files in the ramdisk:")
-for name, data in sorted(files.items(), key=lambda f: -len(f[1]))[:15]:
+for name, data in sorted(files.items(), key=lambda f: -len(f[1]))[:20]:
     print(f"  {len(data):>11,}  {name}")
 if errors:
     sys.exit("missing in the image: " + "; ".join(errors))

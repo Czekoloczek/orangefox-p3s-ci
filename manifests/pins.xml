@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The OrangeFox manifest follows branches. This pins them to the commits of 2026-12-28, so a rebuild gives the same recovery. -->
+<manifest>
+  <remove-project name="device/mondrian" />
+  <remove-project name="device/sm84xx-common" />
+  <extend-project name="android_external_bash" path="external/bash" revision="1094f161361ad75af92c968da680f2f5b3cf752b" /> <!-- lineage-23.2 -->
+  <extend-project name="android_external_libncurses" path="external/libncurses" revision="cf8d1a3f3b0ab6f9385c3361e1aada7ecc635ad6" /> <!-- lineage-23.2 -->
+  <extend-project name="android_external_nano" path="external/nano" revision="b83fc23d564c5377fc7c3322e5f75e81d8dad37e" /> <!-- lineage-23.2 -->
+  <extend-project name="android_external_ntfs-3g" path="external/ntfs-3g" revision="e2415df401538976fb89aa20370903e0c46e51ff" /> <!-- lineage-23.2 -->
+  <extend-project name="android_prebuilts_tools-lineage" path="prebuilts/tools-lineage" revision="7cf9452c82a0265d00e8c444f25639b7aa66969d" /> <!-- lineage-23.2 -->
+  <extend-project name="bionic" path="bionic" revision="33fcbd9974be3b3b2899a484f8c0cb8dfa2d5e82" /> <!-- fox_16.0 -->
+  <extend-project name="bootable/Recovery" path="bootable/recovery" revision="c830136641780dad034776e1a035b10a8b84bcc4" /> <!-- fox_16.0 -->
+  <extend-project name="build/make" path="build/make" revision="2709bd0baf0b2ae2299b5f5654bf5e1b46a26370" /> <!-- fox_16.0 -->
+  <extend-project name="build/soong" path="build/soong" revision="6dc77879464584ef3f178cae622134ed0bf19e1e" /> <!-- fox_16.0 -->
+  <extend-project name="cts" path="cts" revision="3351fa64bba952382e6727cda63501ed247fe6c0" /> <!-- fox_16.0 -->
+  <extend-project name="device/qcom-twrp-common" path="device/qcom/twrp-common" revision="fec70ce58877c511d87ea65034deadbc65e02bc4" /> <!-- fox_16.0 -->
+  <extend-project name="external/android-crates-io" path="external/rust/android-crates-io" revision="46022a5c0eb60cbfc7421040ae66c679a63c49dc" /> <!-- fox_16.0 -->
+  <extend-project name="external/fox-cargo" path="external/fox-cargo" revision="5f9ba86f18958daf8d071bc501adfadacc465c6b" /> <!-- fox_16.0 -->
+  <extend-project name="external/foxcli" path="external/foxcli" revision="c3588d29083842919728452384b54b4190206998" /> <!-- fox_16.0 -->
+  <extend-project name="external/fox-go" path="prebuilts/fox-go" revision="992b0923ec0ae5bead17b84261aad7ee79cee912" /> <!-- fox_16.0 -->
+  <extend-project name="external/fox-ndk" path="prebuilts/fox-ndk" revision="7879e7e8f1ee367874cc7ecb5a7af62e9f44ca17" /> <!-- fox_16.0 -->
+  <extend-project name="external/fox-rust" path="prebuilts/fox-rust" revision="4b2763848610cb92bfb0c3a94f6a276661c67c1d" /> <!-- fox_16.0 -->
+  <extend-project name="external/icu" path="external/icu" revision="6fefff4e125c1b1a332fbce6d0d2da323b203865" /> <!-- fox_16.0 -->
+  <extend-project name="external/json-c" path="external/json-c" revision="79a8ff67c9ec24770b0aacf22ed779a94b1937c9" /> <!-- fox_16.0 -->
+  <extend-project name="external/libarchive" path="external/libarchive" revision="29ca63907f02e3cc19178af2e3e1d4c2f4ca6407" /> <!-- fox_16.0 -->
+  <extend-project name="external/libchrome" path="external/libchrome" revision="ea5e82b2c1b9e741903be0dcdaf66af60b23c951" /> <!-- fox_16.0 -->
+  <extend-project name="external/libfuse3" path="external/libfuse3" revision="cd2c75b6656c9ecccacb764c682b3ef672ed85b7" /> <!-- fox_16.0 -->
+  <extend-project name="external/libuv" path="external/libuv" revision="7c3aedb62ef4b369d41b91d8a6712ebb8fe427a2" /> <!-- fox_16.0 -->
+  <extend-project name="external/libvpx" path="external/libvpx" revision="38a5e796d5470005dca15207eced1f87d1a48c24" /> <!-- fox_16.0 -->
+  <extend-project name="external/libvterm" path="external/libvterm" revision="3bb6aa785afa0d0fce6cc71dc9a10b4557dd64e7" /> <!-- fox_16.0 -->
+  <extend-project name="external/libwebm" path="external/libwebm" revision="db96f92173f9955ee979c44a3fb1d1f75a3c0314" /> <!-- fox_16.0 -->
+  <extend-project name="external/libwebsockets" path="external/libwebsockets" revision="5d761e4032b6c846796aa78dae1fdad1c435bd48" /> <!-- fox_16.0 -->
+  <extend-project name="external/libxml2" path="external/libxml2" revision="4d33dd4f7f03568c09c7886a6a6d07512daa8374" /> <!-- fox_16.0 -->
+  <extend-project name="external_magisk-prebuilt" path="external/magisk-prebuilt" revision="1e91763f0e216c2a674d018811967e0837b27e0e" /> <!-- android-12.1 -->
+  <extend-project name="external/rclone" path="external/rclone" revision="a1ec669dfe6c375ed622c2cb19854e91b75f7592" /> <!-- fox_16.0 -->
+  <extend-project name="external/se_omapi" path="external/se_omapi" revision="34ba4880a85c935cf311eaf03180a2069408856e" /> <!-- fox_16.0 -->
+  <extend-project name="external/sqlite" path="external/sqlite" revision="28e3f5878182658a5c34d3ce0859e950f2885aba" /> <!-- fox_16.0 -->
+  <extend-project name="external/ttyd" path="external/ttyd" revision="cc53c2c7a3eee8632a225b7382a9b9272575f7c4" /> <!-- fox_16.0 -->
+  <extend-project name="external/zip" path="external/zip" revision="36f9fea5b916b6fd6b7d20341523735b79e77ea0" /> <!-- android-16.0 -->
+  <extend-project name="external/zstd" path="external/zstd" revision="a375e4fc85612babf34c8221f825a86036175ac0" /> <!-- fox_16.0 -->
+  <extend-project name="frameworks/hardware/interfaces" path="frameworks/hardware/interfaces" revision="51d97a046f77b7dc3531cc6bb99407539d4e29b6" /> <!-- fox_16.0 -->
+  <extend-project name="hardware/interfaces" path="hardware/interfaces" revision="bdefb2a8bce20dc15882d4ab668fb628c427e26b" /> <!-- fox_16.0 -->
+  <extend-project name="phhusson/vendor_lptools" path="external/lptools" revision="c8be7de57b80eab61a6f94ec86464a01fb9056f2" /> <!-- master -->
+  <extend-project name="platform/external/wpa_supplicant_8" path="external/wpa_supplicant_8" revision="3ef7b491990ee71f3cbad5c70b274430fa8d5c13" /> <!-- android16-s2-release -->
+  <extend-project name="system/core" path="system/core" revision="566bd81496cb8e99b2739d32397254153c43edd1" /> <!-- fox_16.0 -->
+  <extend-project name="system/extras" path="system/extras" revision="3a9f3a49acd8469faa7999800f4cfc0b2ed75ffa" /> <!-- fox_16.0 -->
+  <extend-project name="system/libhidl" path="system/libhidl" revision="9bb79519173ff86773dfd144172bcd789fc88e01" /> <!-- fox_16.0 -->
+  <extend-project name="system/security" path="system/security" revision="d614e274b585a67e80d3d3fbc3a6e9f695998f78" /> <!-- fox_16.0 -->
+  <extend-project name="system/sepolicy" path="system/sepolicy" revision="9641d92817ae79b2d4cd02dfe5c24de7de2014b4" /> <!-- fox_16.0 -->
+  <extend-project name="system/update_engine" path="system/update_engine" revision="96483a4dc3279defe8d2e07abe093de30ec3b04a" /> <!-- fox_16.0 -->
+  <extend-project name="system/vold" path="system/vold" revision="68e6b68e546d390ea67f82438246582bca78e84c" /> <!-- fox_16.0 -->
+  <extend-project name="vendor/recovery" path="vendor/recovery" revision="b901ba936f5f6e10ed95c17c9c4ae549f92b49de" /> <!-- main -->
+  <extend-project name="vendor/twrp" path="vendor/twrp" revision="3e0b71f4d1f624f7ea462507a1b974d80cc65627" /> <!-- fox_16.0 -->
+</manifest>

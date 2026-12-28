@@ -8,8 +8,8 @@ on:
         type: boolean
         default: true
   push:
-    branches: [main]
-    paths: [sources.env, "files/**", "scripts/**", ".github/workflows/build.yml"]
+    branches: [main, fox_16.0]
+    paths: [sources.env, "device/**", "files/**", "manifests/**", "scripts/**", ".github/workflows/build.yml"]
 
 permissions:
   contents: read
@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-22.04  # Android 12 tools need ncurses 5, which newer Ubuntu releases dropped
+    runs-on: ubuntu-22.04
     timeout-minutes: 340
     env:
       WORK: ${{ github.workspace }}/work
@@ -35,7 +35,7 @@ jobs:
       - name: Name the build
         id: id
         run: |
-          id="12.1-$(date -u +%Y%m%d)-${GITHUB_RUN_NUMBER}"
+          id="16.0-$(date -u +%Y%m%d)-${GITHUB_RUN_NUMBER}"
           echo "BUILD_ID=$id" >>"$GITHUB_ENV"
           echo "build_id=$id" >>"$GITHUB_OUTPUT"
 
@@ -50,8 +50,8 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -yq --no-install-recommends bc bison build-essential cpio curl file flex git git-lfs gnupg \
-            gperf imagemagick libelf-dev libncurses-dev libncurses5 libssl-dev libtinfo5 libxml2-utils lz4 lzop \
-            openjdk-11-jdk-headless patch patchelf pngcrush python3 rsync squashfs-tools unzip xsltproc xz-utils zip zlib1g-dev
+            gperf imagemagick libelf-dev libncurses-dev libssl-dev libxml2-utils lz4 lzop \
+            patch patchelf pngcrush python3 rsync squashfs-tools unzip xsltproc xz-utils zip zlib1g-dev
           mkdir -p ~/.local/bin
           curl -fsSL --retry 5 https://storage.googleapis.com/git-repo-downloads/repo -o ~/.local/bin/repo
           chmod +x ~/.local/bin/repo && echo "$HOME/.local/bin" >>"$GITHUB_PATH"
@@ -68,7 +68,7 @@ jobs:
       - name: Build the recovery image
         run: |
           df -h /
-          sudo fallocate -l 12G /swap-build && sudo chmod 600 /swap-build && sudo mkswap -q /swap-build && sudo swapon /swap-build || true
+          sudo fallocate -l 24G /swap-build && sudo chmod 600 /swap-build && sudo mkswap -q /swap-build && sudo swapon /swap-build || true
           scripts/build.sh build "$WORK"
 
       - name: Check the image
@@ -89,7 +89,7 @@ jobs:
           df -h /; free -h
           mkdir -p logs
           cp work/build.log work/checkout-revisions.xml logs/ 2>/dev/null || true
-          cp work/fox_12.1/out/{error.log,verbose.log.gz,soong.log} logs/ 2>/dev/null || true
+          cp work/fox_16.0/out/{error.log,verbose.log.gz,soong.log} logs/ 2>/dev/null || true
           grep -nE 'FAILED:|error:|ninja: error|too large' work/build.log 2>/dev/null | head -60 || true
 
       - uses: actions/upload-artifact@v7
@@ -118,7 +118,7 @@ jobs:
         run: |
           (cd artifacts && sha256sum -c SHA256SUMS)
           {
-            echo "Unofficial OrangeFox (fox_12.1) for the Galaxy S21 Ultra **SM-G998B/N** (p3s, Exynos). Not for the Snapdragon models."
+            echo "Unofficial OrangeFox (fox_16.0) for the Galaxy S21 Ultra **SM-G998B/N** (p3s, Exynos). Not for the Snapdragon models."
             echo
             echo "Not every build is tested on a phone. Keep the recovery image you use now, so you can flash it back."
             echo
