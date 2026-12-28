@@ -51,8 +51,8 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -yq --no-install-recommends bc bison build-essential cpio curl file flex git git-lfs gnupg \
-            gperf imagemagick libelf-dev libncurses-dev libssl-dev libxml2-utils lz4 lzop \
-            patch patchelf pngcrush python3 rsync squashfs-tools unzip xsltproc xz-utils zip zlib1g-dev
+            gperf imagemagick libdeflate-tools libelf-dev libncurses-dev libssl-dev libxml2-utils lz4 lzop \
+            patch patchelf pigz pngcrush python3 rsync squashfs-tools unzip xsltproc xz-utils zip zlib1g-dev
           mkdir -p ~/.local/bin
           curl -fsSL --retry 5 https://storage.googleapis.com/git-repo-downloads/repo -o ~/.local/bin/repo
           chmod +x ~/.local/bin/repo && echo "$HOME/.local/bin" >>"$GITHUB_PATH"

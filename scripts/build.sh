@@ -48,8 +48,12 @@ device_tree() {
   cp -a "$d/recovery/root/." "$d/p3s/recovery/root/." "$root/"
   install -m 755 -t "$root/system/bin" "$in"/extras/recovery/root/system/bin/postscreen{,un}blank.sh
   install -m 644 "$in/extras/recovery/root/init.recovery.exynos2100.rc" "$root/init.recovery.exynos2100.rc"
-  # There is no Wi-Fi in recovery, and this driver is one of the two largest modules
-  python3 "$here/scripts/drop_module.py" "$root/lib/modules" dhd.ko
+  # Drivers that recovery does not use: Wi-Fi, the video codec, scalers, AI and signal processors, sensors, S Pen,
+  # autofocus laser, fingerprint reader, UWB, USB network and serial adapters, profiling
+  python3 "$here/scripts/drop_module.py" "$root/lib/modules" dhd.ko exynos_mfc.ko smfc.ko scaler.ko mcfrc.ko gdc.ko \
+    npu.ko dsp.ko broadcom-sensorhub.ko tsl2510.ko sx9360.ko w9020.ko is-laser-af-vl53l5.ko fingerprint.ko uwb.ko \
+    cdc_ncm.ko smsc75xx.ko smsc95xx.ko ftdi_sio.ko xperf.ko
+  rm "$root"/vendor/firmware/{w9020_p3_c[0-3],p3_vl53l5}.bin
   # The TEE and crypto services of the ROM
   install -D -m 644 "$here/files/p3s-crypto.rc" "$root/system/etc/init/p3s-crypto.rc"
   install -m 644 "$here/files/vendor-manifest.xml" "$root/system/etc/p3s-vendor-manifest.xml"
@@ -93,32 +97,20 @@ patch_tree() {
 
   # A "twrp" command sent while recovery is busy made it ignore every later one
   edit "$rec/gui/gui.cpp" after '			LOGINFO("Command cannot be performed, operation in progress.\n");' '			fclose(orsout);' '			orsout = NULL;'
-  # The recovery partition is small: compress the ramdisk as well as gzip can
+  # The recovery partition is small: compress the ramdisk better, and leave parts out if it still does not fit
   edit "$src/build/make/core/Makefile" replace '	$(COMPRESSION_COMMAND) < $(recovery_uncompressed_ramdisk) > $@' \
-    '	$(COMPRESSION_COMMAND) $(if $(filter $(GZIP),$(COMPRESSION_COMMAND)),-9) < $(recovery_uncompressed_ramdisk) > $@'
+    "	\$(BASH) $here/scripts/pack_ramdisk.sh "'$(TARGET_RECOVERY_ROOT_OUT) $(recovery_uncompressed_ramdisk) $@ \
+		$(BOARD_RECOVERYIMAGE_PARTITION_SIZE) device/samsung/p3s/prebuilt "$(MKBOOTFS) -d $(TARGET_OUT)"'
 }
 
 compile() {
-  local log=$root/build.log level product=$src/out/target/product/p3s
   export BUILD_HOSTNAME=build-host BUILD_USERNAME=android-build FOX_BUILD_DEVICE=p3s ALLOW_MISSING_DEPENDENCIES=true
   export OF_DISABLE_MIUI_SPECIFIC_FEATURES=1 OF_FORCE_PREBUILT_KERNEL=1 FOX_REMOVE_AAPT=1 OUT_DIR=$src/out
   export FOX_SETTINGS_ROOT_DIRECTORY=/cache FOX_MISCELLANEOUS_ROOT_DIRECTORY=/cache
   cd "$src"
-  # The recovery partition is 64 MiB and the image nearly fills it. If it does not fit, drop the least
-  # useful tools one by one and pack it again, instead of failing after an hour.
-  # -k: after an error, build the rest too, so one run shows every problem.
-  for level in '' FOX_EXCLUDE_NANO_EDITOR FOX_REMOVE_BASH FOX_DRASTIC_SIZE_REDUCTION; do
-    if [ -n "$level" ]; then
-      echo "::warning::The image is too large, trying again with $level=1"
-      export "$level=1"
-      rm -f "$product"/ramdisk-recovery.* "$product"/recovery.img "$product"/obj/PACKAGING/recovery_intermediates/ramdisk_files-timestamp
-    fi
-    if (set +eE; trap - ERR; source build/envsetup.sh; lunch twrp_p3s-bp2a-eng && mka -k -j"${BUILD_JOBS:-$(nproc)}" recoveryimage) 2>&1 | tee "$log"; then
-      echo "${level:-none}" >"$root/size-level"; return
-    fi
-    grep -q 'too large (' "$log" || return 1
-  done
-  return 1
+  # -k: after an error, build the rest too, so one run shows every problem
+  (set +eE; trap - ERR; source build/envsetup.sh; lunch twrp_p3s-bp2a-eng && mka -k -j"${BUILD_JOBS:-$(nproc)}" recoveryimage) 2>&1 |
+    tee "$root/build.log"
 }
 
 collect() {
@@ -128,7 +120,7 @@ collect() {
   cp "$product/recovery.img" "$out/OrangeFox-p3s-${BUILD_ID:-local}-recovery.img"
   for f in "$product"/OrangeFox-*.zip; do [ -f "$f" ] && cp "$f" "$out/OrangeFox-p3s-${BUILD_ID:-local}.zip"; done
   cp "$root/checkout-revisions.xml" "$out/"
-  { grep -E '^[A-Z_]+[0-9]*=' "$here/sources.env" | sed 's/ *#.*//'; echo "size_level=$(cat "$root/size-level")"; } >"$out/sources.txt"
+  { grep -E '^[A-Z_]+[0-9]*=' "$here/sources.env" | sed 's/ *#.*//'; echo "left_out=$(cat "$product/ramdisk-recovery.img.left_out")"; } >"$out/sources.txt"
   (cd "$out" && sha256sum -- * >SHA256SUMS && cat SHA256SUMS && ls -l)
 }
 

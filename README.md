@@ -11,7 +11,7 @@ This repository holds only the build recipe. Every source is downloaded from its
 - Current OrangeFox `fox_16.0`. It already reads the password format introduced with Android 17 QPR2, so the vold patches of the 12.1 build are not needed.
 - The Samsung TEE services needed to decrypt `/data`, taken from the installed ROM. The recipe starts `android.hardware.keymaster@4.0-service.samsung`, the name used by ROMs built from LineageOS sources, so it does not decrypt ROMs based on stock One UI, which name this service differently. On most custom ROMs decryption also needs a small change to `vbmeta`, see [Decryption](#decryption).
 - Correct colours on Exynos, double tap to wake, the navigation bar and the dark theme by default, and ADB from the start.
-- No Wi-Fi driver, to make room. Recovery does not use Wi-Fi.
+- No drivers for Wi-Fi, sensors, the S Pen, the video codec, the AI processors and USB network adapters, to make room. Recovery does not use them.
 
 ## Status
 
@@ -76,7 +76,7 @@ for step in fetch patch build collect; do scripts/build.sh $step ~/fox || break;
 
 It needs about 120 GB of free disk space, 16 GB of RAM and the same amount of swap. The result is in `~/fox/artifacts`.
 
-The recovery partition is 64 MiB and the image nearly fills it. If a build does not fit, the script removes nano, then bash, then other optional tools until it does. The check step prints what was removed (`size_level`) and the largest files.
+The recovery partition is 64 MiB and the image nearly fills it. [`pack_ramdisk.sh`](scripts/pack_ramdisk.sh) therefore compresses the ramdisk better than `gzip -9`, in the same format. If it still does not fit, the script leaves out nano, and then the camera drivers with the flashlight. `sources.txt` says what is missing (`left_out`), and the check step prints the largest files.
 
 ## Contributing
 

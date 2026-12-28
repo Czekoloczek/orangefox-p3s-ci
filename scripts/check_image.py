@@ -4,6 +4,7 @@ import gzip
 import hashlib
 import struct
 import sys
+import zlib
 
 PARTITION = 64 * 1024 * 1024
 MODULES = "lib/modules/"
@@ -45,14 +46,15 @@ checks = {
     "our code in recovery": b"p3s-tzdaemon" in files.get("system/bin/recovery", b"") or b"UPX!" in files.get("system/bin/recovery", b""),
     "postscreenblank.sh (double tap to wake)": b"aot_enable" in files.get("system/bin/postscreenblank.sh", b""),
     "USB ConfigFS at init": b"on init" in usb and b"on late-init" not in usb,
+    "the terminal types of nano and the terminal": all(f"system/etc/terminfo/{t}" in files for t in ("b/bg1.25", "x/xterm-256color")),
     **{f"system/bin/{name}": files.get(f"system/bin/{name}") for name in needed},
 }
 errors = [text for text, ok in checks.items() if not ok]
 
 print(f"image {len(image):,} B, {PARTITION - len(image):,} B free in the partition")
 print(f"kernel {kernel:,} B, dtbo {dtbo:,} B, ramdisk {ramdisk:,} B with {len(files)} files, {len(load)} kernel modules")
-print("largest files in the ramdisk:")
-for name, data in sorted(files.items(), key=lambda f: -len(f[1]))[:20]:
-    print(f"  {len(data):>11,}  {name}")
+print("largest files in the ramdisk, compressed one by one:")
+for size, name in sorted(((len(zlib.compress(data)), name) for name, data in files.items()), reverse=True)[:40]:
+    print(f"  {size:>11,}  {name}")
 if errors:
     sys.exit("missing in the image: " + "; ".join(errors))

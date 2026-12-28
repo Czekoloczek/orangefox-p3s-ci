@@ -79,6 +79,11 @@ TW_INCLUDE_LPDUMP := true
 TW_INCLUDE_LPTOOLS := true
 TWRP_INCLUDE_LOGCAT := true
 TARGET_USES_LOGD := true
+# Descriptions of the usual terminals only, without the other 2700. nano.rc sets TERM to bg1.25.
+TERMINALS := bg1.25 xterm xterm-256color screen screen-256color tmux tmux-256color linux vt100 vt220 ansi dumb \
+    alacritty foot kitty xterm-kitty konsole-256color putty-256color rxvt-unicode-256color
+BOARD_RECOVERY_IMAGE_PREPARE = find $(TARGET_RECOVERY_ROOT_OUT)/system/etc/terminfo -type f \
+    $(foreach t,$(TERMINALS),! -name '$(t)') -delete
 
 # OrangeFox. The screen is 1440x3200, shown at 1080x2400.
 OF_DEFAULT_KEYMASTER_VERSION := 4.0

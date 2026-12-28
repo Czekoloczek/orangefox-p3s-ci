@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
-"""Removes a kernel module that nothing depends on, also from the lists that init reads."""
+"""Removes kernel modules that no other module needs, also from the lists that init reads.
+
+drop_module.py MODULES_DIR NAME.ko...
+"""
 import pathlib
 import sys
 
-modules, name = pathlib.Path(sys.argv[1]), sys.argv[2]
+modules, names = pathlib.Path(sys.argv[1]), set(sys.argv[2:])
+stems = {name.removesuffix(".ko").replace("-", "_") for name in names}
 
 
 def rewrite(file, keep):
@@ -18,15 +22,15 @@ def base(path):
     return path.strip().rsplit("/", 1)[-1]
 
 
-users = [line for line in (modules / "modules.dep").read_text().splitlines()
-         if name in map(base, line.partition(":")[2].split())]
-if users:
-    sys.exit(f"{name} is needed by: {users}")
-if rewrite("modules.load.recovery", lambda line: base(line) != name) != 1:
-    sys.exit(f"{name} is not in modules.load.recovery")
-rewrite("modules.dep", lambda line: base(line.partition(":")[0]) != name)
-stem = name.removesuffix(".ko").replace("-", "_")
-rewrite("modules.alias", lambda line: line.split()[-1:] != [stem])
-rewrite("modules.softdep", lambda line: line.split()[1:2] != [stem])
-(modules / name).unlink()
-print(f"removed {name}")
+for line in (modules / "modules.dep").read_text().splitlines():
+    module, _, needs = line.partition(":")
+    if base(module) not in names and (used := names & set(map(base, needs.split()))):
+        sys.exit(f"{base(module)} needs {', '.join(sorted(used))}")
+if rewrite("modules.load.recovery", lambda line: base(line) not in names) != len(names):
+    sys.exit(f"modules.load.recovery does not list all of: {', '.join(sorted(names))}")
+rewrite("modules.dep", lambda line: base(line.partition(":")[0]) not in names)
+rewrite("modules.alias", lambda line: not stems & set(line.split()[-1:]))
+rewrite("modules.softdep", lambda line: not stems & set(line.split()[1:2]))
+for name in sorted(names):
+    (modules / name).unlink()
+print("removed", *sorted(names))
