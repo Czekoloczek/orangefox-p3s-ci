@@ -49,11 +49,12 @@ device_tree() {
   install -m 755 -t "$root/system/bin" "$in"/extras/recovery/root/system/bin/postscreen{,un}blank.sh
   install -m 644 "$in/extras/recovery/root/init.recovery.exynos2100.rc" "$root/init.recovery.exynos2100.rc"
   # Drivers that recovery does not use: Wi-Fi, the video codec, scalers, AI and signal processors, sensors, S Pen,
-  # autofocus laser, fingerprint reader, UWB, USB network and serial adapters, profiling
+  # fingerprint reader, UWB, USB network and serial adapters, profiling. Firmware may go only together with its driver:
+  # vl53l5.ko without p3_vl53l5.bin blocks init until the watchdog restarts the phone.
   python3 "$here/scripts/drop_module.py" "$root/lib/modules" dhd.ko exynos_mfc.ko smfc.ko scaler.ko mcfrc.ko gdc.ko \
-    npu.ko dsp.ko broadcom-sensorhub.ko tsl2510.ko sx9360.ko w9020.ko is-laser-af-vl53l5.ko fingerprint.ko uwb.ko \
+    npu.ko dsp.ko broadcom-sensorhub.ko tsl2510.ko sx9360.ko w9020.ko fingerprint.ko uwb.ko \
     cdc_ncm.ko smsc75xx.ko smsc95xx.ko ftdi_sio.ko xperf.ko
-  rm "$root"/vendor/firmware/{w9020_p3_c[0-3],p3_vl53l5}.bin
+  rm "$root"/vendor/firmware/w9020_p3_c[0-3].bin
   # The TEE and crypto services of the ROM
   install -D -m 644 "$here/files/p3s-crypto.rc" "$root/system/etc/init/p3s-crypto.rc"
   install -m 644 "$here/files/vendor-manifest.xml" "$root/system/etc/p3s-vendor-manifest.xml"
@@ -86,6 +87,8 @@ patch_tree() {
 
   # Colours on Exynos, and wake up with a double tap
   for p in "$in"/device/patches/*.patch "$in/extras/patches/0002-recovery-gui-Turn-on-with-KEY_WAKEUP.patch"; do apply "$rec" "$p"; done
+  # Without this line the option of the colour patch does not reach the compiler, and icons have red and blue swapped
+  edit "$src/vendor/twrp/config/BoardConfigSoong.mk" after 'EXPORT_TO_SOONG := \' '    TW_EXYNOS_FBDEV_COLOR_SWAP \'
   # Navigation bar and dark theme by default
   edit "$theme/themes/navbar.xml" replace '		<variable name="navbar_disable" value="1"/>' '		<variable name="navbar_disable" value="0"/>'
   edit "$theme/themes/navbar.xml" replace '		<variable name="navbar_disable_add" value="96"/>' '		<variable name="navbar_disable_add" value="0"/>'

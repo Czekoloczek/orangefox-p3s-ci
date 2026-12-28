@@ -4,7 +4,7 @@ Unofficial builds of [OrangeFox Recovery](https://orangefox.download) R12, branc
 
 This repository holds only the build recipe. Every source is downloaded from its author at a pinned commit, listed in [`sources.env`](sources.env) and [`manifests/pins.xml`](manifests/pins.xml).
 
-**This branch has not been tested on a phone yet.** The version that works is on the [`main`](../../tree/main) branch (`fox_12.1`).
+This branch works on the phone it was tested on, but it is new, see [Status](#status). The version with more testing is on the [`main`](../../tree/main) branch (`fox_12.1`).
 
 ## What is in the build
 
@@ -20,7 +20,7 @@ The image is checked automatically for its size, kernel and decryption component
 1. Keep a copy of the recovery you use now, on the computer. You can flash it back from Download mode.
 2. Back up your data while Android is running. Do not count on reading `/data` from recovery.
 
-No build of this branch has been started on a phone yet. What the sections below say about decryption was found and tested with the 12.1 build.
+Tested on 2026-12-28 on an SM-G998B with an Android 17 ROM based on LineageOS and the `vbmeta` described below: recovery starts, touch and ADB work, `/data` is decrypted with the PIN, and `/vendor` is released for the installer. The last one was tested with a zip that writes nothing; a full ROM has not been installed with this branch yet. Build 16.0-20261228-7 restarts in a loop, do not use it.
 
 ## Decryption
 
