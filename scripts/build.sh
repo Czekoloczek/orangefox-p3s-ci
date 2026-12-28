@@ -106,13 +106,14 @@ compile() {
   cd "$src"
   # The recovery partition is 64 MiB and the image nearly fills it. If it does not fit, drop the least
   # useful tools one by one and pack it again, instead of failing after an hour.
+  # -k: after an error, build the rest too, so one run shows every problem.
   for level in '' FOX_EXCLUDE_NANO_EDITOR FOX_REMOVE_BASH FOX_DRASTIC_SIZE_REDUCTION; do
     if [ -n "$level" ]; then
       echo "::warning::The image is too large, trying again with $level=1"
       export "$level=1"
       rm -f "$product"/ramdisk-recovery.* "$product"/recovery.img "$product"/obj/PACKAGING/recovery_intermediates/ramdisk_files-timestamp
     fi
-    if (set +eE; trap - ERR; source build/envsetup.sh; lunch twrp_p3s-bp2a-eng && mka -j"${BUILD_JOBS:-$(nproc)}" recoveryimage) 2>&1 | tee "$log"; then
+    if (set +eE; trap - ERR; source build/envsetup.sh; lunch twrp_p3s-bp2a-eng && mka -k -j"${BUILD_JOBS:-$(nproc)}" recoveryimage) 2>&1 | tee "$log"; then
       echo "${level:-none}" >"$root/size-level"; return
     fi
     grep -q 'too large (' "$log" || return 1
